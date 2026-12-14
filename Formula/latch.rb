@@ -1,26 +1,26 @@
 class Latch < Formula
   desc "Use credentials. Never hold them. Zero-secret proxy, MCP gateway, and Remote Hub"
   homepage "https://github.com/machineyearningengineer/latch"
-  version "0.1.6"
+  version "0.1.7"
   license "AGPL-3.0-only"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/machineyearningengineer/latch/releases/download/v#{version}/latch-aarch64-apple-darwin.tar.gz"
-      sha256 "557079a94535dbef0071af0b8021974c1c9425365fe5987db747a3f9119cfc6b"
+      sha256 "c6e112a1292e358858dfe856e2e3d67587f1e77dce1cd0c30134f84e497e1730"
     else
       url "https://github.com/machineyearningengineer/latch/releases/download/v#{version}/latch-x86_64-apple-darwin.tar.gz"
-      sha256 "6499aec29f2b6b62b0910ce7e3c34cf47c4aafc298f94bc300e3c8cfa8cf17d8"
+      sha256 "7e26e5a518316ec517af172fbf77cb30f09ac71187c08dfc6ccc8b80f28d2748"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/machineyearningengineer/latch/releases/download/v#{version}/latch-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "a7e56fc36e5c4ede15502da44d6c9e20bef2d7c6ad6a6601896e6dd1b54058c5"
+      sha256 "371f3ce59d813a81fd5b98bc1a3d9545d70432d227715f3e04a055d1bf399fb9"
     else
       url "https://github.com/machineyearningengineer/latch/releases/download/v#{version}/latch-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "23e0cdcdb1071ba522564a4ececc994b07ec1da784329a7fa2477111728f0faa"
+      sha256 "9043a3514e320356870abc2faf5e3221920455de871b1daa0cdb2501da24b272"
     end
   end
 
