@@ -1,0 +1,58 @@
+name: Update Latch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */4 * * *'
+permissions:
+  contents: write
+concurrency: update-latch
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Read release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/machineyearningengineer/latch/releases/latest > "$RUNNER_TEMP/release.json"
+      - name: Update the stable version and four binary digests
+        shell: python
+        run: |
+          import json, os, re
+          from pathlib import Path
+
+          release = json.loads((Path(os.environ["RUNNER_TEMP"]) / "release.json").read_text())
+          tag = release["tag_name"]
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) or release["prerelease"] or release["draft"]:
+              raise SystemExit("Expected a stable Latch release")
+          version = tag[1:]
+          path = Path("Formula/latch.rb")
+          text = path.read_text()
+          old = re.search(r'^  version "([0-9.]+)"$', text, re.M)[1]
+          if tuple(map(int, version.split("."))) < tuple(map(int, old.split("."))):
+              raise SystemExit("Refusing a downgrade")
+          updated = text.replace(f'  version "{old}"', f'  version "{version}"')
+          assets = {item["name"]: item["digest"] for item in release["assets"]}
+          for arch in ("aarch64", "x86_64"):
+              for os_name in ("apple-darwin", "unknown-linux-gnu"):
+                  name = f"latch-{arch}-{os_name}.tar.gz"
+                  digest = assets[name]
+                  if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest or ""):
+                      raise SystemExit(f"Missing SHA256 for {name}")
+                  pattern = r'(/' + re.escape(name) + r'"\n +sha256 ")[0-9a-f]{64}"'
+                  updated, count = re.subn(pattern, lambda m: m[1] + digest[7:] + '"', updated)
+                  if count != 1:
+                      raise SystemExit(f"Unexpected formula for {name}")
+          if old == version and updated != text:
+              raise SystemExit("A released binary changed. Inspect the digests manually.")
+          path.write_text(updated)
+      - name: Commit the formula if it changed
+        run: |
+          git diff --quiet -- Formula/latch.rb && exit 0
+          ruby -c Formula/latch.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Latch to the latest stable release" -- Formula/latch.rb
+          git push origin HEAD:main
