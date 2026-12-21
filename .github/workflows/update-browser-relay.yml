@@ -1,0 +1,74 @@
+name: Update Browser Relay
+# Writes Formula/browser-relay.rb from Browser Relay's latest stable release,
+# using that release's own scripts/render-homebrew-formula.sh and
+# SHA256SUMS.txt. Until Browser Relay publishes a release it does nothing.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 */4 * * *'
+permissions:
+  contents: write
+concurrency: update-browser-relay
+env:
+  REPO: machineyearningengineer/browser-relay
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Read the latest stable release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/$REPO/releases/latest" > "$RUNNER_TEMP/release.json" 2> "$RUNNER_TEMP/error"; then
+            grep -q 'HTTP 404' "$RUNNER_TEMP/error" || { cat "$RUNNER_TEMP/error"; exit 1; }
+            echo "Browser Relay has no release yet; nothing to do."
+            exit 0
+          fi
+          tag=$(jq -r .tag_name "$RUNNER_TEMP/release.json")
+          printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Unexpected tag $tag"; exit 1; }
+          [ "$(jq -r '.prerelease or .draft' "$RUNNER_TEMP/release.json")" = false ] || { echo "Expected a stable release"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Render the formula
+        if: steps.release.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -eu
+          gh release download "$TAG" -R "$REPO" -p SHA256SUMS.txt -D "$RUNNER_TEMP"
+          # The checksums file must agree with GitHub's own digest of each archive.
+          for target in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
+            name="browser-relay-$target.tar.gz"
+            listed=$(awk -v f="$name" '$2 == f || $2 == "*"f { print $1 }' "$RUNNER_TEMP/SHA256SUMS.txt")
+            digest=$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .digest' "$RUNNER_TEMP/release.json")
+            printf '%s\n' "$listed" | grep -Eq '^[0-9a-f]{64}$' || { echo "No checksum for $name"; exit 1; }
+            [ "$digest" = "sha256:$listed" ] || { echo "$name: SHA256SUMS.txt and the release asset disagree"; exit 1; }
+          done
+          new=${TAG#v}
+          formula=Formula/browser-relay.rb
+          old=
+          [ ! -f "$formula" ] || old=$(sed -n 's/^  version "\(.*\)"$/\1/p' "$formula")
+          if [ -n "$old" ] && [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" != "$new" ]; then
+            echo "Refusing a downgrade from $old to $new"; exit 1
+          fi
+          gh api -H 'Accept: application/vnd.github.raw' \
+            "repos/$REPO/contents/scripts/render-homebrew-formula.sh?ref=$TAG" > "$RUNNER_TEMP/render.sh"
+          sh "$RUNNER_TEMP/render.sh" "$TAG" "$RUNNER_TEMP/SHA256SUMS.txt" > "$RUNNER_TEMP/browser-relay.rb"
+          if [ "$old" = "$new" ] && ! cmp -s "$formula" "$RUNNER_TEMP/browser-relay.rb"; then
+            echo "A released archive or the formula for $TAG changed. Inspect it by hand."; exit 1
+          fi
+          cp "$RUNNER_TEMP/browser-relay.rb" "$formula"
+      - name: Commit the formula if it changed
+        if: steps.release.outputs.tag
+        run: |
+          git add Formula/browser-relay.rb
+          git diff --cached --quiet && exit 0
+          ruby -c Formula/browser-relay.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Browser Relay to ${{ steps.release.outputs.tag }}"
+          git push origin HEAD:main

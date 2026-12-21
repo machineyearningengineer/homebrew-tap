@@ -43,6 +43,13 @@ Formula files live in `Formula/`, casks in `Casks/`.
 from the release's `SHA256SUMS`, then pushes to `main` with a deploy key scoped to this
 repository. Keep the trailing `# <target>` comments; they are how it finds each checksum.
 
+`browser-relay` has no formula until Browser Relay publishes its first release.
+`.github/workflows/update-browser-relay.yml` checks every four hours. For a new stable release
+it checks `SHA256SUMS.txt` against GitHub's digest of each archive, refuses a downgrade or a
+changed release, writes `Formula/browser-relay.rb` with that release's own
+`scripts/render-homebrew-formula.sh`, and pushes it to `main`. Run it by hand after a release
+to publish the formula at once.
+
 For a new `raindrop-cli` release:
 
 1. Update `Formula/rdrop.rb` with the new tag URL.
