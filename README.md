@@ -46,9 +46,10 @@ repository. Keep the trailing `# <target>` comments; they are how it finds each 
 `browser-relay` has no formula until Browser Relay publishes its first release.
 `.github/workflows/update-browser-relay.yml` checks every four hours. For a new stable release
 it checks `SHA256SUMS.txt` against GitHub's digest of each archive, refuses a downgrade or a
-changed release, writes `Formula/browser-relay.rb` with that release's own
-`scripts/render-homebrew-formula.sh`, and pushes it to `main`. Run it by hand after a release
-to publish the formula at once.
+changed release, and fills the reviewed template `.github/templates/browser-relay.rb.in` with
+the version and digests; nothing from the release runs. A read-only macOS job installs and
+tests that formula, and only then does a second job push it to `main`. Run it by hand after a
+release to publish the formula at once. Change the formula itself in the template.
 
 For a new `raindrop-cli` release:
 
