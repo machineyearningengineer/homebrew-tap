@@ -21,6 +21,11 @@ jobs:
         run: |
           brew install machineyearningengineer/tap/job-harness
           brew test machineyearningengineer/tap/job-harness
+      - name: Install and test browser-relay (prebuilt, once released)
+        run: |
+          [ -f Formula/browser-relay.rb ] || { echo "No browser-relay formula yet"; exit 0; }
+          brew install machineyearningengineer/tap/browser-relay
+          brew test machineyearningengineer/tap/browser-relay
       - name: Install job-harness desktop cask
         run: |
           brew install --cask machineyearningengineer/tap/job-harness-desktop

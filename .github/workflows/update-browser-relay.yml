@@ -1,0 +1,133 @@
+name: Update Browser Relay
+# Writes Formula/browser-relay.rb from Browser Relay's latest stable release,
+# filling the reviewed template in .github/templates with the release's
+# version and archive digests. Nothing from the release runs here. Until
+# Browser Relay publishes a release it does nothing.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 */4 * * *'
+permissions:
+  contents: read
+concurrency: update-browser-relay
+env:
+  REPO: machineyearningengineer/browser-relay
+jobs:
+  render:
+    # Read-only: render the formula and install it before anything is published.
+    runs-on: macos-latest
+    outputs:
+      tag: ${{ steps.render.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Read the latest stable release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/$REPO/releases/latest" > "$RUNNER_TEMP/release.json" 2> "$RUNNER_TEMP/error"; then
+            grep -q 'HTTP 404' "$RUNNER_TEMP/error" || { cat "$RUNNER_TEMP/error"; exit 1; }
+            echo "Browser Relay has no release yet; nothing to do."
+            exit 0
+          fi
+          echo "found=yes" >> "$GITHUB_OUTPUT"
+      - name: Render the formula
+        id: render
+        if: steps.release.outputs.found
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python3 {0}
+        run: |
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          release = json.loads((temp / "release.json").read_text())
+          tag = release["tag_name"]
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) or release["prerelease"] or release["draft"]:
+              raise SystemExit(f"Expected a stable release, got {tag}")
+          version = tag[1:]
+          subprocess.run(["gh", "release", "download", tag, "-R", os.environ["REPO"],
+                          "-p", "SHA256SUMS.txt", "-D", str(temp)], check=True)
+          listed = {}
+          for line in (temp / "SHA256SUMS.txt").read_text().splitlines():
+              parts = line.split()
+              if len(parts) == 2:
+                  listed[parts[1].lstrip("*")] = parts[0]
+          assets = {a["name"]: a.get("digest") or "" for a in release["assets"]}
+          values = {"@VERSION@": version}
+          for target in ("darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64"):
+              name = f"browser-relay-{target}.tar.gz"
+              digest = assets.get(name, "")
+              if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                  raise SystemExit(f"No SHA256 digest for {name}")
+              # The checksums file must agree with GitHub's own digest of each archive.
+              if listed.get(name) != digest[7:]:
+                  raise SystemExit(f"{name}: SHA256SUMS.txt and the release asset disagree")
+              values["@" + target.upper().replace("-", "_") + "@"] = digest[7:]
+
+          path = Path("Formula/browser-relay.rb")
+          old = None
+          if path.exists():
+              found = re.findall(r'^  version "([^"\n]*)"$', path.read_text(), re.M)
+              if len(found) != 1 or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", found[0]):
+                  raise SystemExit("Formula/browser-relay.rb needs exactly one plain version line")
+              old = found[0]
+              if tuple(map(int, version.split("."))) < tuple(map(int, old.split("."))):
+                  raise SystemExit(f"Refusing a downgrade from {old} to {version}")
+          text = Path(".github/templates/browser-relay.rb.in").read_text()
+          for key, value in values.items():
+              if text.count(key) != 1:
+                  raise SystemExit(f"Template must hold {key} once")
+              text = text.replace(key, value)
+          if old == version and path.read_text() != text:
+              raise SystemExit(f"The release or formula for {tag} changed. Inspect it by hand.")
+          if path.exists() and path.read_text() == text:
+              print("Formula already current.")
+          else:
+              path.write_text(text)
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  out.write(f"tag={tag}\n")
+      - name: Install and test the new formula
+        if: steps.render.outputs.tag
+        run: |
+          ruby -c Formula/browser-relay.rb
+          git -c user.name=ci -c user.email=ci@localhost commit -qm candidate -- Formula/browser-relay.rb
+          brew tap machineyearningengineer/tap "$GITHUB_WORKSPACE"
+          brew install machineyearningengineer/tap/browser-relay
+          brew test machineyearningengineer/tap/browser-relay
+      - uses: actions/upload-artifact@v4
+        if: steps.render.outputs.tag
+        with:
+          name: formula
+          path: Formula/browser-relay.rb
+          if-no-files-found: error
+  publish:
+    needs: render
+    if: needs.render.outputs.tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: formula
+          path: ${{ runner.temp }}/formula
+      - name: Commit the tested formula
+        env:
+          TAG: ${{ needs.render.outputs.tag }}
+        run: |
+          cp "$RUNNER_TEMP/formula/browser-relay.rb" Formula/browser-relay.rb
+          git add Formula/browser-relay.rb
+          git diff --cached --quiet && exit 0
+          ruby -c Formula/browser-relay.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Browser Relay to $TAG"
+          git push origin HEAD:main
