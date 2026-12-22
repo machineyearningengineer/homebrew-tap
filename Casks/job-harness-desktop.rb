@@ -2,9 +2,9 @@ cask "job-harness-desktop" do
   arch arm: "aarch64", intel: "x86_64"
 
   # Version and checksums are rewritten by job-harness's release workflow.
-  version "0.8.2"
-  sha256 arm:   "01440cf6144971e99268ed614d36e5b55754871d8e0ae1d551c095e2014fe2d9", # aarch64-apple-darwin
-         intel: "a6e546b7519f4838c58a52ec7e43aa428be71eda814cb7e64715f314bb5e90e1"  # x86_64-apple-darwin
+  version "0.8.3"
+  sha256 arm:   "b8515d8719269a661649cb182b9013cfef33849c6141e17c8c7af232d03e9f7b", # aarch64-apple-darwin
+         intel: "374bb4e71c1c403dae6d15621fdf84bd45a74878f1653c85e1e7872613a08950"  # x86_64-apple-darwin
 
   url "https://github.com/machineyearningengineer/job-harness/releases/download/v#{version}/Job-Harness-v#{version}-#{arch}-apple-darwin.app.zip"
   name "Job Harness"
