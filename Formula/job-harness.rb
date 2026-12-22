@@ -2,28 +2,28 @@ class JobHarness < Formula
   desc "Local-first job search ledger, application tracker and MCP server for AI agents"
   homepage "https://github.com/machineyearningengineer/job-harness"
   # Version and checksums are rewritten by job-harness's release workflow.
-  version "0.8.1"
+  version "0.8.2"
   license "MIT"
 
   on_macos do
     on_arm do
       url "https://github.com/machineyearningengineer/job-harness/releases/download/v#{version}/job-harness-v#{version}-aarch64-apple-darwin.tar.gz"
-      sha256 "948849401d5b29bd9c29ae202033eef2f6ee3234831a6b4b0a6f67aedfe77fc3" # aarch64-apple-darwin
+      sha256 "03bba10752ff28ab251acefc2118a70ca2d6d289aa32989705268bf5d3d35dd1" # aarch64-apple-darwin
     end
     on_intel do
       url "https://github.com/machineyearningengineer/job-harness/releases/download/v#{version}/job-harness-v#{version}-x86_64-apple-darwin.tar.gz"
-      sha256 "a968195935e2049b7ade8316163996646db0216483449a31660513a1ef590a5c" # x86_64-apple-darwin
+      sha256 "a3cdb5e20f228df6a746b5af428b94b0404093450b80dc6154d3f5ec8f8df4f3" # x86_64-apple-darwin
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/machineyearningengineer/job-harness/releases/download/v#{version}/job-harness-v#{version}-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "22625b9667ee74b97b0cbf101568d70dc2a0cc89ec38fc45a742fca38f90756e" # aarch64-unknown-linux-gnu
+      sha256 "f7a9811410f1acf9b2e92863c24f4e5681a93d16b8f7f9114a3e1bac15e708f0" # aarch64-unknown-linux-gnu
     end
     on_intel do
       url "https://github.com/machineyearningengineer/job-harness/releases/download/v#{version}/job-harness-v#{version}-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "1937e4b8c94417e1e047816c0234e3b8f5b6bf18284d78c47c59bf2de2fb2436" # x86_64-unknown-linux-gnu
+      sha256 "09ef57230e0e859d97a9d3ceab148d169e16e27aadb45bb93eddea9f5c55d840" # x86_64-unknown-linux-gnu
     end
   end
 
